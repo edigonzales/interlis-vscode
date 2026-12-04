@@ -24,9 +24,18 @@ describe('Installed live Java diagram and native Sprotty editor',function(){
   await openSource('Interactive.ili');original=await ui.copyText();dirty=await ui.editor.isDirty();sourceHash=digest(path.join(evidence,'Unicode Modelle/Interactive.ili'));
   await ui.palette('INTERLIS: Show Diagram for This File');await enter();await fresh();
   assert.equal(await (await ui.driver.findElement(By.id('follow'))).getText(),'Pinned');
+  assert.equal(await (await ui.driver.findElement(By.id('association'))).getAttribute('value'),'COMPACT_BINARY');
+  assert.equal((await ui.driver.findElements(By.css('[data-label="Self"][data-kind="ASSOCIATION"]'))).length,0);
   for(const kind of ['MODEL','TOPIC','CLASS','STRUCTURE','DOMAIN','VIEW','ASSOCIATION'])assert.ok((await ui.driver.findElements(By.css('[data-kind="'+kind+'"]'))).length>0,'Missing semantic kind '+kind);
-  assert.ok((await ui.driver.findElements(By.css('svg.sprotty-graph .sprotty-edge'))).length>=10);
-  assert.ok((await (await node('State')).getText()).includes('first'));assert.ok((await (await node('State')).getText()).includes('second'));assert.ok((await (await node('A')).findElements(By.css('[data-compartment=CONSTRAINTS]'))).length>0);assert.equal(await (await ui.driver.findElement(By.id('diagram-options'))).isDisplayed(),false);
+  const relationships=await ui.driver.executeScript(function(){
+   const labels=new Map([...document.querySelectorAll('.interlis-node')].map(n=>[n.dataset.elementId,n.dataset.label]));
+   return [...document.querySelectorAll('.sprotty-edge')].map(e=>[labels.get(e.dataset.source),labels.get(e.dataset.target)]);
+  });
+  assert.deepEqual(relationships.filter(([source])=>source==='Many').map(([,target])=>target).sort(),['A','B','C']);
+  assert.equal(relationships.filter(([source,target])=>source==='A'&&target==='A').length,1);
+  assert.equal(relationships.filter(([source,target])=>source==='A'&&target==='B').length,2);
+  const stateText=await (await node('State')).getText();assert.match(stateText,/«enumeration»/);
+  assert.match(stateText,/first/);assert.match(stateText,/second/);assert.doesNotMatch(stateText,/declared type/);assert.ok((await (await node('A')).findElements(By.css('[data-compartment=CONSTRAINTS]'))).length>0);assert.equal(await (await ui.driver.findElement(By.id('diagram-options'))).isDisplayed(),false);
   assert.equal((await ui.driver.findElements(By.css('nav[aria-label="Diagram controls"]'))).length,1);
   await ui.capture('P3-options-closed');
   const toolbarHeight=await (await ui.driver.findElement(By.id('diagram-toolbar'))).getRect();
@@ -87,23 +96,34 @@ describe('Installed live Java diagram and native Sprotty editor',function(){
    assert.equal(await copySelection(),label);
    await ui.capture('GUI-15-'+label);assert.equal(await ui.copyText(),original);
   }
-  await openSource('External.ili');await ui.palette('INTERLIS: Show Diagram for This File');await enter();await fresh();const remote=await node('RemoteHeight');await ui.driver.actions().doubleClick(remote).perform();await back();await ui.waitEditor('RemoteMiddle.ili');
+  await openSource('External.ili');await ui.palette('INTERLIS: Show Diagram for This File');await enter('External.ili');await click('fit');
+  await ui.waitFor(()=>ui.driver.executeScript(function(){
+   const remote=document.querySelector('[data-label="RemoteHeight"]');
+   if(!remote)return false;
+   const bounds=remote.getBoundingClientRect();
+   return remote.contains(document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2));
+  }),'Imported domain did not become a visible navigation target');
+  await ui.driver.actions().doubleClick(await node('RemoteHeight')).perform();await back();await ui.waitEditor('RemoteMiddle.ili');
   const before=await ui.copyText();assert.match(await ui.editor.getFileUri(),/interlis-source/);await ui.go(4,8);await ui.driver.actions().sendKeys('READONLY_ATTACK').perform();assert.equal(await ui.copyText(),before);assert.equal(await ui.editor.isDirty(),false);await ui.capture('GUI-15-readonly');
   // Return to the original pinned diagram through the real command.
   await openSource('Interactive.ili');await ui.palette('INTERLIS: Show Diagram for This File');
   record('GUI-15',['double click class member and association','double click imported domain','type into readonly import'],['exact UTF-16 line/column after CRLF/emoji','correct URI','readonly imported source remains unchanged']);
  });
  it('GUI-16 preserves ternary attribution composition end notation and actual self edges',async()=>{
-  await enter();await fresh();const many=await node('Many'),text=await many.getText();for(const label of ['one','two','three','note'])assert.ok(text.includes(label),'N-ary association lost '+label);
+  await enter();await fresh();await click('options');const select=await ui.driver.findElement(By.id('association'));
+  await select.findElement(By.css('option[value="ENTITY"]')).click();
+  await ui.waitFor(async()=>(await ui.driver.findElements(By.css('[data-label="Self"][data-kind="ASSOCIATION"]'))).length===1,'Entity mode did not restore the self-association node');
+  await fresh();
+  const many=await node('Many'),text=await many.getText();for(const label of ['one','two','three','note'])assert.ok(text.includes(label),'N-ary association lost '+label);
   const composition=await ui.driver.findElements(By.css('[data-aggregation="COMPOSITION"]'));assert.ok(composition.length>0,'Composition marker missing');await ui.capture('GUI-16-entity');
-  await click('options');const select=await ui.driver.findElement(By.id('association'));await select.findElement(By.css('option[value="COMPACT_BINARY"]')).click();await fresh();
+  await select.findElement(By.css('option[value="COMPACT_BINARY"]')).click();await fresh();
   await ui.waitFor(async()=>await ui.driver.executeScript('return [...document.querySelectorAll(".sprotty-edge")].some(e=>e.dataset.source===e.dataset.target)'),'Compact self relationship not rendered');
   const loop=await ui.driver.executeScript('const e=[...document.querySelectorAll(".sprotty-edge")].find(e=>e.dataset.source===e.dataset.target),p=e.querySelector("path"),b=p.getBBox(),s=p.getPointAtLength(0),t=p.getPointAtLength(p.getTotalLength());return {width:b.width,height:b.height,separation:Math.hypot(s.x-t.x,s.y-t.y)}');assert.ok(loop.width>15&&loop.height>15&&loop.separation>15,'Self edge folded into a line: '+JSON.stringify(loop));
   assert.ok((await (await node('Many')).getText()).includes('note'));assert.ok(await ui.driver.executeScript('const groups={};for(const e of document.querySelectorAll(".sprotty-edge")){const key=e.dataset.source+"→"+e.dataset.target;groups[key]=(groups[key]||0)+1;}return Object.values(groups).some(count=>count>=2);'),'Parallel semantic associations were lost');const labels=await ui.driver.executeScript('return [...document.querySelectorAll(".interlis-end-label")].map(e=>({text:e.textContent,box:(()=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};})()}))');
   for(const role of ['parent','children','owner','items','one','two','three'])assert.ok(labels.some(label=>label.text.includes(role)),'Missing end role '+role);
   for(let i=0;i<labels.length;i++)for(let j=i+1;j<labels.length;j++){const a=labels[i].box,b=labels[j].box;assert.ok(!(a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y),'End labels overlap: '+labels[i].text+' / '+labels[j].text);}
   await click('diagram-options-close');await ui.capture('GUI-16-compact-self');fs.writeFileSync(path.join(evidence,'GUI-16-end-labels.json'),JSON.stringify(labels,null,2));await unchanged();
-  record('GUI-16',['inspect ternary association members','select Compact binary through native option','inspect self path and end notation'],['three roles and own attribute retained','composition diamond present','self edge visible','all role/cardinality labels readable without overlaps','source unchanged']);
+  record('GUI-16',['switch to Entities and inspect ternary association members','switch to Compact binary and inspect self path and end notation'],['three roles and own attribute retained','composition diamond present','self edge visible','all role/cardinality labels readable without overlaps','source unchanged']);
  });
  it('GUI-17 rejects a held actual worker response and preserves a manually moved stable node',async()=>{
   await enter();await fresh();const before=await (await node('A')).getAttribute('transform');
@@ -143,7 +163,10 @@ describe('Installed live Java diagram and native Sprotty editor',function(){
   const settingsFile=path.join(settingsDirectory,'settings.json');
   const settingsText=JSON.stringify({'interlisGuru.diagram.direction':'DOWN'});
   fs.writeFileSync(settingsFile,settingsText);
- await openSource('Interactive.ili');await ui.palette('INTERLIS: Show Diagram for This File');await enter('Interactive.ili');await ui.capture('GUI-18-parallel');
+  await back();await ui.palette('View: Show Explorer');
+  // Wait for the new folder to shift the file rows before opening a source by pointer.
+  await ui.waitFor(async()=>(await ui.driver.findElements(By.css('[role="tree"][aria-label="Files Explorer"] [role="treeitem"][aria-label=".vscode"]'))).length===1,'Explorer did not refresh after adding workspace settings');
+  await openSource('Interactive.ili');await ui.palette('INTERLIS: Show Diagram for This File');await enter('Interactive.ili');await ui.capture('GUI-18-parallel');
   // Two separately opened custom documents remain independent, including their opaque root labels.
   assert.match(await (await ui.driver.findElement(By.id('root'))).getAttribute('textContent'),/Interactive\.ili$/);assert.ok(!(await (await node('A')).getText()).includes('otherAttribute'));assert.notEqual(await (await node('A')).getAttribute('data-element-id'),otherId);
   await openSource('Other.ili');await ui.palette('INTERLIS: Show Diagram for This File');await enter('Other.ili');assert.equal(await (await node('A')).getAttribute('transform'),otherPosition,'Other panel lost its own dragged geometry');await ui.capture('GUI-18-other-retained');

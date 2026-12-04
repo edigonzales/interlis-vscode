@@ -38,10 +38,11 @@ test('real layout keeps self-loop anchors distinct and cannot publish after inva
       const element = document.getElementById('canvas');
       const workerUrl = new URL('/diagram-layout-worker.js', location.href);
       const worker = new ElkLayoutService(workerUrl);
-      let hold = false, release, markHeld;
+      let hold = false, release, markHeld, measuredEdges;
       const held = new Promise(resolve => { markHeld = resolve; });
       const delayed = {
         async layout(...args) {
+          measuredEdges = args[0].edges;
           const result = await worker.layout(...args);
           if (hold) await new Promise(resolve => { release = resolve; markHeld(); });
           return result;
@@ -53,7 +54,10 @@ test('real layout keeps self-loop anchors distinct and cannot publish after inva
       try {
         const self = dto.edges.find(edge => edge.label === 'Self');
         const node = dto.nodes.find(node => node.id === self.source.elementId);
-        dto.nodes = [node];
+        const state = dto.nodes.find(node => node.label === 'State');
+        state.declaredTypeKind = 'ENUMERATION';
+        self.targetEnd.cardinality = {minimum:'9007199254740993', maximum:{kind:'bounded',value:'9007199254740994'}};
+        dto.nodes = [node, state];
         dto.edges = [self];
         const paint = async edgeRouting => {
           if (!await canvas.accept(dto, 'test', {...defaultInteractiveSettings, edgeRouting})) throw Error('diagram not accepted');
@@ -74,7 +78,8 @@ test('real layout keeps self-loop anchors distinct and cannot publish after inva
         canvas.invalidate();
         release();
         return {orthogonal, polyline, graphFillsCanvas, accepted: await pending,
-          labels: element.textContent, status: element.dataset.status,
+          labels: element.textContent, measuredLabels: measuredEdges[0].labels,
+          enumText: element.querySelector('[data-label="State"]').textContent, status: element.dataset.status,
           drawingUnchanged: element.querySelector('svg.sprotty-graph').outerHTML === before};
       } finally { canvas.dispose(); }
     }, compact);
@@ -86,7 +91,12 @@ test('real layout keeps self-loop anchors distinct and cannot publish after inva
     assert.equal(result.status, 'STALE');
     assert.equal(result.drawingUnchanged, true);
     assert.match(result.labels, /parent/);
-    assert.match(result.labels, /children/);
+    assert.match(result.labels, /children 9007199254740993\.\.9007199254740994/);
+    assert.equal(result.measuredLabels.target, 'children 9007199254740993..9007199254740994');
+    assert.match(result.labels, /«abstract»/);
+    assert.match(result.enumText, /«enumeration»/);
+    assert.match(result.enumText, /group\.child/);
+    assert.doesNotMatch(result.enumText, /declared type/);
   } finally {
     await browser?.close();
     server.closeAllConnections();

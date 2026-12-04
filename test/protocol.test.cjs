@@ -32,6 +32,8 @@ test('packaged Java distribution initializes, diagnoses real fixture and shuts d
   const typesSource=`INTERLIS 2.4;
 MODEL DiagramTypes AT "x" VERSION "1" =
   DOMAIN Identifier = TEXT*20;
+  DOMAIN State = (first, second);
+  DOMAIN Alias EXTENDS State = MANDATORY;
   TOPIC Data = OID AS INTERLIS.UUIDOID;
     STRUCTURE Address = street : TEXT*100; END Address;
     CLASS Target = END Target;
@@ -55,27 +57,28 @@ END DiagramTypes.`;
   assert.equal((await request('interlis/compile',{mode:'current',textDocument:typesTextDocument})).outcome,'succeeded');
   const {document:types}=await request('interlis/diagram',{protocolVersion:1,requestId:'packaged-diagram-types',
     textDocument:typesTextDocument,options:{schemaVersion:'1.0'}});
-  const {adapt,DiagramFilterController,legacyProjection}=require('../build/diagram/adapter.cjs');
+  const {adapt,DiagramFilterController}=require('../build/diagram/adapter.cjs');
   const full=adapt(types).document;
   assert.equal(full.completeness,'COMPLETE');
   assert.deepEqual(full.notices,[]);
   assert.ok(!full.nodes.some(n=>n.kind==='EXTERNAL_REFERENCE'||n.canonicalName.startsWith('INTERLIS.')));
   assert.ok(!full.containers.some(c=>c.label==='External'));
-  assert.deepEqual(full.nodes.filter(n=>['DOMAIN','STRUCTURE'].includes(n.kind)).map(n=>n.label).sort(),['Address','Identifier']);
+  assert.deepEqual(full.nodes.filter(n=>['DOMAIN','STRUCTURE'].includes(n.kind)).map(n=>n.label).sort(),['Address','Alias','Identifier','State']);
+  assert.equal(full.nodes.find(n=>n.label==='State').declaredTypeKind,'ENUMERATION');
+  assert.equal(full.nodes.find(n=>n.label==='Alias').declaredTypeKind,'DOMAIN_REFERENCE');
   const filters=new DiagramFilterController();
-  const currentView=()=>legacyProjection(adapt(filters.visible(full)));
+  const currentView=()=>adapt(filters.visible(full)).document;
   const defaultView=currentView(),person=defaultView.nodes.find(n=>n.label==='Person');
-  assert.deepEqual(Object.fromEntries(person.members.map(m=>[m.name,m.type])),
+  assert.deepEqual(Object.fromEntries(person.compartments.find(c=>c.kind==='ATTRIBUTES').members.map(m=>[m.label,m.typeLabel])),
     {identifier:'Identifier',address:'Address',homepage:'URI',created:'XMLDate',reference:'REFERENCE'});
-  assert.deepEqual([...new Set(defaultView.edges.map(e=>e.kind))].sort(),['association','inheritance','reference']);
-  for(const [kind,label] of [['DOMAIN_USE','Identifier'],['STRUCTURE_COMPOSITION','Address']]){
+  assert.deepEqual([...new Set(defaultView.edges.map(e=>e.kind))].sort(),['ASSOCIATION_ROLE','INHERITANCE','REFERENCE']);
+  for(const [kind,targets] of [['DOMAIN_USE',['Identifier','State']],['STRUCTURE_COMPOSITION',['Address']]]){
     const matching=full.edges.filter(e=>e.kind===kind);
-    assert.ok(matching.length>0);
-    assert.ok(matching.every(e=>full.nodes.find(n=>n.id===e.target.elementId).label===label));
+    assert.deepEqual([...new Set(matching.map(e=>full.nodes.find(n=>n.id===e.target.elementId).label))].sort(),targets);
     filters.set('edges.'+kind,true);
     const view=currentView();
     assert.deepEqual(view.edges.map(e=>e.id).sort(),[...defaultView.edges,...matching].map(e=>e.id).sort());
-    assert.deepEqual(view.nodes.find(n=>n.id===person.id).members,person.members);
+    assert.deepEqual(view.nodes.find(n=>n.id===person.id).compartments,person.compartments);
     filters.set('edges.'+kind,false);
   }
   assert.deepEqual(currentView(),defaultView);

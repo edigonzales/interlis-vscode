@@ -426,7 +426,7 @@
             "Show associations as entities",
             "Draw eligible binary associations as relationships"
           ],
-          "default": "ENTITY",
+          "default": "COMPACT_BINARY",
           "scope": "window",
           "description": "Association presentation for a new diagram or an options reset. Saved views retain their presentation."
         },

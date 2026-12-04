@@ -8,12 +8,13 @@ import {TYPES,loadDefaultModules,configureModelElement,configureViewerOptions,co
  boundsFeature,hoverFeedbackFeature,svg,InitializeCanvasBoundsAction,EdgeRouterRegistry,type RenderingContext,type IActionDispatcher} from 'sprotty';
 import {SetViewportAction,SelectAction,UndoAction,RedoAction,type Action,type SModelRoot,type SNode,type SEdge,type Point} from 'sprotty-protocol';
 import type {VNode} from 'snabbdom';
-import {adapt,legacyProjection,type DiagramView} from './adapter';
-import {defaultDiagramSettings,type DiagramSettings,type LayoutDiagram} from './layout';
+import {adapt,type DiagramView} from './adapter';
+import {defaultDiagramSettings,type DiagramSettings} from './settings';
+import type {LayoutDiagram,LayoutInput} from './layout';
 import type {DiagramDocumentDto,DiagramEdgeDto,DiagramNodeDto,DiagramContainerDto} from './types';
 import {ElkLayoutService,type LayoutServicePort} from './elk-layout-service';
 import {reconcileGeometry,presentationKeys} from './identity';
-import {presentation,endLabel} from './presentation';
+import {presentation,edgeLabels,type EdgeLabels} from './presentation';
 import {DiagramFilterController,type DiagramFilters} from './filters';
 import {saveViewState,restoreViewState,validateViewSettings,type SavedViewState} from './view-state';
 import {curvePath,curveSamples,curveEnvelope,crossingGaps,svgId,paintedBounds,displayText} from './geometry';
@@ -26,7 +27,7 @@ export interface DiagramViewState {positions:Record<string,Point>;routes:Record<
 interface HistoryFrame {geometry:DiagramViewState;pins:string[];manualNodes:string[];manualRoutes:string[];}
 export interface DiagramCallbacks {navigate:(id:string)=>void;status?:(status:DiagramStatus,message:string)=>void;changed?:(state:DiagramViewState)=>void;singleClickNavigation?:boolean;}
 const OBSERVER=Symbol('InterlisViewObserver'),CALLBACKS=Symbol('InterlisViewCallbacks'),LABELS=Symbol('InterlisLabelPlacement');
-interface NodeData {label:string;kind:string;canonicalName:string;titleLines:string[];abstract:boolean;status:string;}
+interface NodeData {label:string;kind:string;canonicalName:string;titleLines:string[];stereotypes:string[];abstract:boolean;status:string;}
 
 @injectable()
 class InterlisGraph extends SGraphImpl { generation=0; settings:DiagramSettings=defaultInteractiveSettings; filters:DiagramFilters=new DiagramFilterController().filters; pins:string[]=[]; }
@@ -54,7 +55,7 @@ class InterlisMember extends SLabelImpl {
 @injectable()
 class InterlisEdge extends SEdgeImpl {
  static override readonly DEFAULT_FEATURES=[...SEdgeImpl.DEFAULT_FEATURES.filter(feature=>feature!==deletableFeature),editFeature];
- data!:DiagramEdgeDto;
+ data!:DiagramEdgeDto & {labels:EdgeLabels};
 }
 @injectable()
 class InterlisNodeView extends ShapeView {
@@ -66,8 +67,8 @@ class InterlisNodeView extends ShapeView {
    svg('title',{},displayText(data.canonicalName)),
    svg('rect',{width:node.size.width,height:node.size.height,rx:container?7:3,'class-interlis-frame':true}),
    ...data.titleLines.map((line,index)=>svg('text',{x:12,y:22+index*18,'class-interlis-title':true},line)),
-   ...(!container&&data.kind!=='CLASS'?[svg('text',{x:12,y:data.titleLines.length*18+20,'class-interlis-stereotype':true},'«'+data.kind.toLowerCase()+'»')]:[]),
-   ...(data.abstract?[svg('text',{x:12,y:data.titleLines.length*18+20+(data.kind!=='CLASS'?20:0),'class-interlis-stereotype':true},'«abstract»')]:[]),
+   ...data.stereotypes.map((value,index)=>svg('text',{x:12,y:data.titleLines.length*18+20+index*20,
+    'class-interlis-stereotype':true},'«'+value+'»')),
    ...(data.status==='RESOLVED'?[]:[svg('text',{x:12,y:node.size.height-7,'class-interlis-warning':true},data.status)]),
    ...context.renderChildren(node));
  }
@@ -121,14 +122,21 @@ class InterlisEdgeView extends PolylineEdgeView {
  }
  protected override renderAdditionals(edge:InterlisEdge,route:Point[]):VNode[] {
   if(route.length<2)return [];
-  const settings=(edge.root as InterlisGraph).settings,data=edge.data,labelRoute=settings.edgeRouting==='SPLINES'?curveSamples(route):route,center=this.labels.place(edge,'association',pointAt(labelRoute,.5),displayText(data.label),-10),first=pointAt(labelRoute,.16),last=pointAt(labelRoute,.84);
+  const settings=(edge.root as InterlisGraph).settings,data=edge.data;
+  const labelRoute=settings.edgeRouting==='SPLINES'?curveSamples(route):route;
+  const labels=[
+   {key:'association',value:data.labels.association,position:.5,offset:-10},
+   {key:'source',value:data.labels.source,position:.16,offset:-8},
+   {key:'target',value:data.labels.target,position:.84,offset:16}
+  ];
   return [
    ...marker(route[0],route[1],data.sourceEnd.aggregation),
    ...marker(route[route.length-1],route[route.length-2],data.targetEnd.aggregation,data.kind==='INHERITANCE'),
-   ...(settings.showAssociationNames&&(data.kind!=='ASSOCIATION_ROLE'||(edge.root as InterlisGraph).filters.roles)&&data.label&&data.label!==data.sourceEnd.roleName&&data.label!==data.targetEnd.roleName?[svg('text',{x:center.x,y:center.y,'text-anchor':'middle','class-interlis-edge-label':true,'data-element-id':edge.id},displayText(data.label))]:[]),
-   ...[[data.sourceEnd,first,-8],[data.targetEnd,last,16]].flatMap(([end,at,offset])=>{
-    const e=end as DiagramEdgeDto['sourceEnd'],value=endLabel({...e,cardinality:settings.showRoleCardinalities?e.cardinality:null}),point=this.labels.place(edge,end===data.sourceEnd?'source':'target',at as Point,value,Number(offset));
-    return value?[svg('text',{x:point.x,y:point.y,'text-anchor':'middle','class-interlis-end-label':true,'data-element-id':edge.id},displayText(value))]:[];
+   ...labels.filter(label=>label.value).map(label=>{
+    const point=this.labels.place(edge,label.key,pointAt(labelRoute,label.position),label.value,label.offset);
+    return svg('text',{x:point.x,y:point.y,'text-anchor':'middle',
+     'class-interlis-edge-label':label.key==='association','class-interlis-end-label':label.key!=='association',
+     'data-element-id':edge.id},label.value);
    })];
  }
  override isVisible():boolean {return true;}
@@ -187,14 +195,18 @@ function collectState(root:SModelRootImpl):DiagramViewState {
  }
  return state;
 }
-function build(document:DiagramDocumentDto,layout:LayoutDiagram,state:DiagramViewState,settings:DiagramSettings,generation:number):SModelRoot {
+function build(document:DiagramDocumentDto,layout:LayoutDiagram,state:DiagramViewState,
+ settings:DiagramSettings,generation:number,nodePresentation:ReadonlyMap<string,ReturnType<typeof presentation>>,
+ labels:ReadonlyMap<string,EdgeLabels>):SModelRoot {
  const geometry=new Map(layout.nodes.map(node=>[node.id,node])),semantic=new Map<string,DiagramNodeDto|DiagramContainerDto>([...document.containers,...document.nodes].map(node=>[node.id,node]));
  const nodes=new Map<string,SNode>();
  for(const node of layout.nodes){
-  const value=semantic.get(node.id);if(!value)throw new Error('Unknown layout node');const p=presentation(value,settings),isContainer='parentId' in value;
+  const value=semantic.get(node.id),p=nodePresentation.get(node.id);
+  if(!value||!p)throw new Error('Unknown layout node');
+  const isContainer='parentId' in value;
   const parent=node.parentId?geometry.get(node.parentId):undefined;
   const position=state.positions[node.id]??{x:node.x-(parent?.x??0),y:node.y-(parent?.y??0)};
-  const data:NodeData={label:value.label,canonicalName:value.canonicalName,kind:value.kind,titleLines:p.titleLines,abstract:'modifiers' in value&&!!value.modifiers?.includes('ABSTRACT'),status:'status' in value?value.status:'RESOLVED'};
+  const data:NodeData={label:value.label,canonicalName:value.canonicalName,kind:value.kind,titleLines:p.titleLines,stereotypes:p.stereotypes,abstract:'modifiers' in value&&!!value.modifiers?.includes('ABSTRACT'),status:'status' in value?value.status:'RESOLVED'};
   nodes.set(node.id,{type:isContainer?'node:container':'node:interlis',id:node.id,position:{...position},size:{width:node.width,height:node.height},data,
    children:isContainer?[]:p.lines.map((line,index)=>({type:'label:member',id:line.id+':line:'+index,elementId:line.id,compartmentKind:line.kind,text:line.text,position:{x:12,y:line.y},size:{width:node.width-24,height:18}}))} as SNode);
  }
@@ -209,12 +221,13 @@ function build(document:DiagramDocumentDto,layout:LayoutDiagram,state:DiagramVie
  const roots:SNode[]=[];for(const node of layout.nodes){const current=nodes.get(node.id)!;const parent=node.parentId?nodes.get(node.parentId):undefined;if(parent)parent.children!.push(current);else roots.push(current);}
  const byEdge=new Map(layout.edges.map(edge=>[edge.id,edge]));
  const edges=document.edges.map(edge=>{
-  const route=byEdge.get(edge.id);if(!route)throw new Error('Layout omitted an edge');
+  const route=byEdge.get(edge.id),edgeLabel=labels.get(edge.id);
+  if(!route||!edgeLabel)throw new Error('Layout omitted an edge');
   // ELK's self-edge ports are distinct, while Sprotty anchors attach to shapes.
   // Reusing those port bends can fold both ends onto the same anchor. Let the
   // native router construct its self loop until the user supplies route bends.
   const routingPoints=state.routes[edge.id]??(edge.source.elementId===edge.target.elementId?[]:route.points.slice(1,-1).map(point=>({...point})));
-  return {type:'edge:interlis',id:edge.id,sourceId:edge.source.elementId,targetId:edge.target.elementId,routerKind:settings.edgeRouting==='ORTHOGONAL'?'manhattan':'polyline',routingPoints,data:edge,children:[]} as SEdge;
+  return {type:'edge:interlis',id:edge.id,sourceId:edge.source.elementId,targetId:edge.target.elementId,routerKind:settings.edgeRouting==='ORTHOGONAL'?'manhattan':'polyline',routingPoints,data:{...edge,labels:edgeLabel},children:[]} as SEdge;
  });
  return {type:'graph',id:'interlis-diagram',generation,children:[...edges,...roots],zoom:1,scroll:{x:0,y:0}} as SModelRoot;
 }
@@ -307,13 +320,25 @@ export class DiagramCanvas {
   if(document.nodes.length>500||document.edges.length>1000||document.nodes.reduce((sum,node)=>sum+node.compartments.reduce((sum,c)=>sum+c.members.length,0),0)>10000)throw new Error('Diagram exceeds presentation limits');
   if(this.sessionKey!==sessionKey){this.state={positions:{},routes:{}};this.history=[];this.future=[];this.pins.clear();this.manualNodes.clear();this.manualRoutes.clear();this.sessionKey=sessionKey;this.document=undefined;this.root=undefined;this.view=undefined;}
   const mark=++this.generation;this.setStatus('LOADING','Updating diagram…');
-  const projection=legacyProjection(view);for(const node of projection.nodes){const value=[...document.nodes,...document.containers].find(value=>value.id===node.id);if(value){const p=presentation(value,settings);node.layoutSize=p;node.headerHeight=p.titleLines.length*18+22;}}
+  const nodes=[...document.containers,...document.nodes];
+  const nodePresentation=new Map(nodes.map(node=>[node.id,presentation(node,settings)]));
+  const layoutEdges=document.edges.map(edge=>({id:edge.id,sourceId:edge.source.elementId,
+   targetId:edge.target.elementId,labels:edgeLabels(edge,settings,this.filters.filters.roles)}));
+  const projection:LayoutInput={
+   nodes:nodes.map(node=>{
+    const {width,height,titleLines}=nodePresentation.get(node.id)!;
+    return {id:node.id,parentId:'parentId' in node?node.parentId:node.containerId,
+     width,height,headerHeight:titleLines.length*18+22};
+   }),
+   edges:layoutEdges
+  };
+  const labels=new Map(layoutEdges.map(edge=>[edge.id,edge.labels]));
   try {
    const layout=await this.worker.layout(projection,settings);if(this.closed||mark!==this.generation)return false;if(optionsRevision!==this.optionsRevision)return this.accept(full,sessionKey,this.settings,local);
    for(const node of layout.nodes)if(![node.x,node.y,node.width,node.height].every(Number.isFinite)||node.width<=0||node.height<=0)throw new Error('Invalid layout bounds');
    for(const edge of layout.edges)if(!edge.points.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)))throw new Error('Invalid edge geometry');
    const first=!this.document;const reconciled=reconcileGeometry(this.document,full,this.state);
-   const model=build(document,layout,reconciled,settings,mark);Object.assign(model,{settings,filters:this.filters.filters,pins:[...this.pins]});this.state=reconciled;
+   const model=build(document,layout,reconciled,settings,mark,nodePresentation,labels);Object.assign(model,{settings,filters:this.filters.filters,pins:[...this.pins]});this.state=reconciled;
    if(!first&&this.root instanceof InterlisGraph)Object.assign(model,{zoom:this.root.zoom,scroll:{...this.root.scroll}});
    this.document=full;this.view=view;
    // Native UpdateModelCommand is undoable. A source/projection response must be a

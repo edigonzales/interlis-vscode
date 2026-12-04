@@ -148,7 +148,10 @@ inside the unchanged distribution JARs, alongside the Core license.
 The diagram toolbar has Refresh, Fit, follow mode, Options, Export and More.
 Options opens a drawer with Display, Layout, Filters and Advanced. Domain
 enumeration values and inline attribute enumerations have separate controls,
-as do member and association-end cardinalities. The Inkscape target preserves
+as do member and association-end cardinalities. Eligible binary associations are
+shown as direct edges by default. The Associations selector can display them as
+entities. Named enumeration domains, structures, abstract classes and other
+domains have distinct stereotypes. The Inkscape target preserves
 live connectors for straight and orthogonal routes. Splines export as static paths.
 
 Initial settings use `interlisGuru.diagram.*`. **INTERLIS: Reset Diagram Options

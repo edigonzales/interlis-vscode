@@ -1,8 +1,8 @@
 import ELKApi,{type ELK as ElkPort} from 'elkjs/lib/elk-api.js';
-import {layoutDiagram,type LayoutDiagram,type DiagramSettings} from './layout';
-import type {RenderSnapshot} from './render-types';
+import {layoutDiagram,type LayoutDiagram,type LayoutInput} from './layout';
+import type {DiagramSettings} from './settings';
 export interface LayoutServicePort {
- layout(projection:RenderSnapshot['diagram'],settings:DiagramSettings,signal?:AbortSignal):Promise<LayoutDiagram>;
+ layout(projection:LayoutInput,settings:DiagramSettings,signal?:AbortSignal):Promise<LayoutDiagram>;
  cancel():void;
  close():void;
 }
@@ -13,7 +13,7 @@ export class ElkLayoutService implements LayoutServicePort {
  private cleanup?:()=>void;
  private closed=false;
  constructor(private readonly url:URL|string) { }
- layout(projection:RenderSnapshot['diagram'],settings:DiagramSettings,signal?:AbortSignal):Promise<LayoutDiagram> {
+ layout(projection:LayoutInput,settings:DiagramSettings,signal?:AbortSignal):Promise<LayoutDiagram> {
   if(this.closed)return Promise.reject(new Error('Diagram is closed'));
   this.cancel();
   return new Promise((resolve,reject)=>{
