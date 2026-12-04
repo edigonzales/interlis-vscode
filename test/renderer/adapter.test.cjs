@@ -18,9 +18,11 @@ test('actual compiler diagram retains n-ary attribution, inheritance, symbols, e
  assert.ok(adapter.elementsForSymbol(view,{snapshot:doc.snapshotId,symbol:member.declaredSymbol}).includes(member.id));
  assert.ok(Object.isFrozen(view.document.nodes));assert.equal(view.associations.set,undefined);
  const mutable=JSON.parse(JSON.stringify(doc)),detached=adapter.adapt(mutable,sources);mutable.nodes[0].label='corrupt';assert.notEqual(detached.document.nodes[0].label,'corrupt');
- const legacy=adapter.legacyProjection(view);assert.ok(legacy.edges.some(e=>e.targetCardinality==='0..*'));
- const exact=JSON.parse(JSON.stringify(doc));exact.edges[0].targetEnd.cardinality={minimum:'9007199254740993',maximum:{kind:'bounded',value:'9007199254740994'}};
- assert.equal(adapter.legacyProjection(adapter.adapt(exact,sources)).edges[0].targetCardinality,'9007199254740993..9007199254740994');
+ assert.ok(doc.edges.some(edge=>edge.targetEnd.cardinality?.minimum==='0'&&edge.targetEnd.cardinality.maximum.kind==='unbounded'));
+ const exact=JSON.parse(JSON.stringify(doc));
+ const cardinality={minimum:'9007199254740993',maximum:{kind:'bounded',value:'9007199254740994'}};
+ exact.edges[0].targetEnd.cardinality=cardinality;
+ assert.deepEqual(adapter.adapt(exact,sources).document.edges[0].targetEnd.cardinality,cardinality);
 }));
 test('source navigation uses UTF-16 coordinates and derived UTF-8 offsets, and rejects changed text/revisions/snapshots',()=>fixture((doc,sources)=>{
  const view=adapter.adapt(doc,sources),node=doc.nodes.find(n=>n.label==='A'),result=adapter.resolveNavigation(view,node.id,doc.snapshotId,sources);

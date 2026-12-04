@@ -19,7 +19,7 @@ export function readDiagramDefaults(configuration:{get<T>(key:string,fallback:T)
  const get=<T>(key:string,fallback:T):T=>configuration.get('diagram.'+key,fallback);
  const defaults=defaultDiagramSettings;
  return {
-  association:get<AssociationPresentation>('associationPresentation','ENTITY'),
+  association:get<AssociationPresentation>('associationPresentation','COMPACT_BINARY'),
   settings:{
    direction:get<NonNullable<DiagramSettings['direction']>>('direction','RIGHT'),
    attributeMode:get('attributeMode',defaults.attributeMode),

@@ -1,5 +1,5 @@
 import type {DiagramDocumentDto} from './types';
-import type {DiagramSettings} from './layout';
+import type {DiagramSettings} from './settings';
 import {paintedBounds,svgId,type Rectangle} from './geometry';
 
 export type ExportScope='FULL'|'VISIBLE';

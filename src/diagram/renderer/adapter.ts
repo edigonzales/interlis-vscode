@@ -1,6 +1,5 @@
 import validate from '../generated/schema-validator.cjs';
 import type * as D from './types';
-import type {DiagramNode as LegacyNode, DiagramEdge as LegacyEdge, SourceRange as LegacyRange} from './render-types';
 import {defaultDiagramSettings as upstreamDefaultSettings} from './settings';
 
 export const defaultDiagramSettings=Object.freeze({...upstreamDefaultSettings});
@@ -13,8 +12,10 @@ export interface DiagramView {
   readonly associations:ReadonlyMap<string,readonly D.DiagramEdgeDto[]>;
   readonly notices:readonly PresentationNotice[];
 }
+interface EditorPosition {readonly line:number;readonly character:number;readonly byteOffset:number;}
+interface EditorRange {readonly uri:string;readonly start:EditorPosition;readonly end:EditorPosition;}
 export type NavigationResult =
-  {readonly kind:'resolved';readonly snapshotId:string;readonly range:D.SourceRangeDto;readonly editorRange:LegacyRange} |
+  {readonly kind:'resolved';readonly snapshotId:string;readonly range:D.SourceRangeDto;readonly editorRange:EditorRange} |
   {readonly kind:'stale';readonly code:'STALE_SELECTION'} |
   {readonly kind:'unavailable';readonly code:'NO_SOURCE_ANCHOR'};
 interface Details {
@@ -132,36 +133,6 @@ export function resolveNavigation(view:DiagramView,elementId:string,currentSnaps
 export function elementsForSymbol(view:DiagramView,ref:D.SymbolRefDto):readonly string[] {
   if(ref.snapshot!==view.snapshotId)return Object.freeze([]);
   return Object.freeze([...(known(view).symbols.get(symbolKey(ref))??[])]);
-}
-function legacyRange(view:DiagramView,id:string):LegacyRange|null {
-  const data=known(view),result=resolveNavigation(view,id,view.snapshotId,data.sources);
-  return result.kind==='resolved'?detached(result.editorRange):null;
-}
-function cardinality(value:D.DiagramEdgeEndDto['cardinality']):string {
-  if(!value)return '';const maximum=value.maximum.kind==='unbounded'?'*':value.maximum.value;
-  return value.minimum===maximum?maximum:value.minimum+'..'+maximum;
-}
-
-/** Own presentation graph consumed by the shared layout, with no source-language inference. */
-export function legacyProjection(view:DiagramView):{nodes:LegacyNode[];edges:LegacyEdge[]} {
-  known(view);const document=view.document;
-  const nodes:LegacyNode[]=document.containers.map(container=>({id:container.id,containerId:container.parentId??'',label:container.label,kind:container.kind.toLowerCase(),abstract:false,
-    range:legacyRange(view,container.id),members:[],enumValues:[]}));
-  const declaredOwners=new Map(document.nodes.flatMap(node=>node.compartments.flatMap(c=>c.members.filter(m=>!m.inherited).map(m=>[m.declaredSymbol,node.canonicalName] as const))));
-  for(const node of document.nodes){
-    const members:LegacyNode['members']=[],operations:string[]=[],enumValues:string[]=[];
-    for(const compartment of node.compartments)for(const member of compartment.members){
-      if(compartment.kind==='CONSTRAINTS')operations.push(member.label+(member.typeLabel?' : '+member.typeLabel:''));
-      else if(compartment.kind==='ENUM_VALUES')enumValues.push(member.label);
-      else members.push({name:member.label+(member.overridden?' (EXTENDED)':''),type:member.typeLabel??'',...(member.cardinality?{cardinality:member.cardinality}:{}),
-        declaringType:declaredOwners.get(member.declaredSymbol)??member.declaredSymbol,inherited:member.inherited});
-    }
-    nodes.push({id:node.id,containerId:node.containerId,label:node.label,kind:node.kind.toLowerCase(),abstract:node.modifiers?.includes('ABSTRACT')??false,
-      range:legacyRange(view,node.id),stereotypes:node.status==='RESOLVED'?[]:[node.status],members,enumValues,operations});
-  }
-  const edges:LegacyEdge[]=document.edges.map(edge=>({id:edge.id,sourceId:edge.source.elementId,targetId:edge.target.elementId,kind:edge.kind==='ASSOCIATION_ROLE'?'association':edge.kind.toLowerCase(),
-    label:edge.label,cardinality:cardinality(edge.targetEnd.cardinality),sourceCardinality:cardinality(edge.sourceEnd.cardinality),targetCardinality:cardinality(edge.targetEnd.cardinality)}));
-  return {nodes,edges};
 }
 export {reconcileGeometry} from './identity';
 export {defaultFilters,visibleDocument,importDepths,DiagramFilterController} from './filters';
