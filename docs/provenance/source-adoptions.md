@@ -19,7 +19,7 @@ frühere gemeinsame V2-Quelle im Core ist in den V2-Berichten dokumentiert.
 
 ## V1-Testeingaben aus dem gemeinsamen Core
 
-Einmalige Kopie zweier eigener MIT-Testmodelle aus `edigonzales/interlis-java`,
+Einmalige Kopie zweier eigener MIT-Testmodelle aus `edigonzales/interlis-compiler`,
 Commit `cf585ec1ea2270bafed4083a8ebfa2e68de05133`; Lizenz unter
 `licenses/interlis-java.txt`. Keine Compilerquellen oder Paketlinks.
 

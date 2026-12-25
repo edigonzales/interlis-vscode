@@ -2,7 +2,7 @@
 
 - Inspect the current branch, index and worktree before changing files. Preserve
   existing work. Read the [architecture and qualification rules](docs/development.md).
-- interlis-java owns compiler semantics, workspace and diagram projection.
+- interlis-compiler owns compiler semantics, workspace and diagram projection.
   interlis-language-server owns LSP, editor contracts and the Maven ZIP.
   The extension owns the editor host, rendering, layout and view state.
 - Check local server changes with the [staging skill](.agents/skills/stage-language-server/SKILL.md).
