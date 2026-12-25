@@ -1,7 +1,7 @@
 repositories {
     maven {
         url = uri(providers.gradleProperty('lspRepository')
-            .getOrElse('https://jars.interlis.guru/snapshots/'))
+            .getOrElse('https://jars.sogeo.services/snapshots/'))
         content { includeModule('guru.interlis', 'interlis-lsp-distribution') }
     }
 }

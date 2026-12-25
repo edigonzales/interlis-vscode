@@ -33,14 +33,14 @@ function gradle(cwd, args, env) {
 }
 
 if (local) {
-  const core = path.resolve(root, process.env.INTERLIS_CORE_DIR || '../interlis-java');
-  if (!fs.existsSync(path.join(core, windows ? 'gradlew.bat' : 'gradlew')) ||
-      !fs.existsSync(path.join(core, 'interlis-lsp/build.gradle'))) {
-    throw Error('INTERLIS Java checkout not found at ' + core + '. Set INTERLIS_CORE_DIR.');
+  const server = path.resolve(root, process.env.INTERLIS_LANGUAGE_SERVER_DIR || '../interlis-language-server');
+  if (!fs.existsSync(path.join(server, windows ? 'gradlew.bat' : 'gradlew')) ||
+      !fs.existsSync(path.join(server, 'src/main/java/guru/interlis/lsp/Main.java'))) {
+    throw Error('Language server checkout not found at ' + server + '. Set INTERLIS_LANGUAGE_SERVER_DIR.');
   }
   const repository = fs.mkdtempSync(path.join(os.tmpdir(), 'interlis-dev-lsp-'));
   try {
-    gradle(core, ['publishLspSnapshotPublicationToLspTestRepository'], {
+    gradle(server, ['publishLspSnapshotPublicationToLspTestRepository'], {
       ...env, ORG_GRADLE_PROJECT_lspTestRepository: repository,
     });
     gradle(root, ['stageLsp', '-PlocalDevelopmentLsp'], {

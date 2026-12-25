@@ -29,8 +29,10 @@ The native GUI smoke verifies editor activation, diagnostics and restart.
 The PR and stable-release gates also run Chromium renderer tests and the full
 editor and authoring GUI suites on Linux.
 
-For a local integration before the first production SNAPSHOT, publish the
-Core ZIP to an isolated Maven file repository using the Core's Gradle task.
+For a local integration without publishing a snapshot, publish the
+server ZIP to an isolated Maven file repository from interlis-language-server
+with `./gradlew -PlspTestRepository=/absolute/temp/maven publishLspSnapshotPublicationToLspTestRepository`.
+Add `--include-build ../interlis-java` to that command to test local compiler changes.
 Resolve it using the normal staging task with a repository URL override.
 
 ```sh
@@ -41,7 +43,7 @@ npm run package:vsix
 node scripts/ci/smoke.cjs
 ```
 
-Integrate the Core PR first. After its protected main CI publishes the LSP
+Integrate the language server first. After its main CI publishes the LSP
 SNAPSHOT, run the Extension PR CI against the default Maven repository and
 review the exact tested consumer commit before integrating it.
 

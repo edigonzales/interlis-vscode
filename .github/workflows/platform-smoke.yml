@@ -33,7 +33,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 25.0.5
-      - run: ./gradlew stageLsp --refresh-dependencies
+      - name: Stage the shared language server from SOGEO
+        run: |
+          ./gradlew stageLsp --refresh-dependencies
+          java --module-path build/lsp/lib --module guru.interlis.lsp/guru.interlis.lsp.Main --version
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: lsp-distribution
