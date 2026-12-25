@@ -173,7 +173,7 @@ weitere Cache-/HTTP-Arbeiten; die Integration erfolgte als Merge
 Die neueren Cacheverträge bleiben erhalten; LSP-FetchPolicy und Weitergabe von
 CacheRequest/MD5 wurden angepasst. Gezielte Integrationstests: Repository112,
 CLI141, LSP76 grün ohne Fehler/Skips.
-[Core-Mergebericht und Rohbelege](https://github.com/edigonzales/interlis-java/blob/1952a84d7d95505facaabda2e2fb877adcb88480/docs/implementation/vscode-main-merge/REPORT.md).
+[Core-Mergebericht und Rohbelege](https://github.com/edigonzales/interlis-compiler/blob/1952a84d7d95505facaabda2e2fb877adcb88480/docs/implementation/vscode-main-merge/REPORT.md).
 
 Die V5-Abnahme bleibt an Core6983baf/Extension3a88850 gebunden. Die Extension
 verwendet weiterhin genau dieses geprüfte Core-Artefaktlock; vorhandene VSIXe

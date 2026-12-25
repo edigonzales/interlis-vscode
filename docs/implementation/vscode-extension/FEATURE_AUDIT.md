@@ -8,7 +8,7 @@ Untersucht wurden Repositoryquellen, Manifeste, konkrete Implementierungen, vorh
 
 | Kürzel | Referenz | Geprüfter Stand / Bedeutung |
 |---|---|---|
-| J | `edigonzales/interlis-java` | `b8051493a8b93e0be4b12735785803d068df6f80`, `main`, Merge vom 01.11.2026 07:25:08 UTC. Aktueller erreichbarer Java-Compilerstack. |
+| J | `edigonzales/interlis-compiler` | `b8051493a8b93e0be4b12735785803d068df6f80`, `main`, Merge vom 01.11.2026 07:25:08 UTC. Aktueller erreichbarer Java-Compilerstack. |
 | A | `edigonzales/interlis-lsp` | `65864b3cd74e7cd8a2ff8e066331e717cebc517e`; Extension `edigonzales.interlis-editor` 0.0.32. Älterer Java-/ili2c-/GLSP-Ansatz. |
 | B | `edigonzales/interlis-language-tools` | `f27801bfebf0fdac82a19e016f4c347ae2b6f8fb`; Extension/Pakete 0.1.2. C++/WASM-/TypeScript-Ansatz. **Nur Referenz und erlaubte Quellübernahme, niemals Abhängigkeit des neuen Produkts.** |
 | G | `geowerkstatt/vsc_interlis2_extension` | untersuchter Quellstand `64667fee3e0350a4d6de66ca54f9d3773c53dc39`; Manifest 1.0.2. |
@@ -178,12 +178,12 @@ Parität wird nur für die genannten Funktionen und tatsächlich geprüften Plat
 
 ## 7. Primärquellen
 
-1. [Java-Merge b8051493](https://github.com/edigonzales/interlis-java/commit/b8051493a8b93e0be4b12735785803d068df6f80).
-2. [Java CLI-Modernisierungsstatus](https://github.com/edigonzales/interlis-java/blob/b8051493a8b93e0be4b12735785803d068df6f80/docs/implementation/compiler-cli-modernization/STATUS.md).
-3. [Java LSP TextDocumentService](https://github.com/edigonzales/interlis-java/blob/b8051493a8b93e0be4b12735785803d068df6f80/interlis-lsp/src/main/java/guru/interlis/lsp/InterlisTextDocumentService.java).
-4. [Java WorkspaceService](https://github.com/edigonzales/interlis-java/blob/b8051493a8b93e0be4b12735785803d068df6f80/interlis-lsp/src/main/java/guru/interlis/lsp/InterlisWorkspaceService.java).
-5. [LanguageQueries](https://github.com/edigonzales/interlis-java/blob/b8051493a8b93e0be4b12735785803d068df6f80/interlis-compiler/src/main/java/guru/interlis/compiler/query/LanguageQueries.java).
-6. [Vorhandener Java-Diagrammadapter](https://github.com/edigonzales/interlis-java/blob/b8051493a8b93e0be4b12735785803d068df6f80/docs/p3/DIAGRAM_ADAPTER.md).
+1. [Java-Merge b8051493](https://github.com/edigonzales/interlis-compiler/commit/b8051493a8b93e0be4b12735785803d068df6f80).
+2. [Java CLI-Modernisierungsstatus](https://github.com/edigonzales/interlis-compiler/blob/b8051493a8b93e0be4b12735785803d068df6f80/docs/implementation/compiler-cli-modernization/STATUS.md).
+3. [Java LSP TextDocumentService](https://github.com/edigonzales/interlis-compiler/blob/b8051493a8b93e0be4b12735785803d068df6f80/interlis-lsp/src/main/java/guru/interlis/lsp/InterlisTextDocumentService.java).
+4. [Java WorkspaceService](https://github.com/edigonzales/interlis-compiler/blob/b8051493a8b93e0be4b12735785803d068df6f80/interlis-lsp/src/main/java/guru/interlis/lsp/InterlisWorkspaceService.java).
+5. [LanguageQueries](https://github.com/edigonzales/interlis-compiler/blob/b8051493a8b93e0be4b12735785803d068df6f80/interlis-compiler/src/main/java/guru/interlis/compiler/query/LanguageQueries.java).
+6. [Vorhandener Java-Diagrammadapter](https://github.com/edigonzales/interlis-compiler/blob/b8051493a8b93e0be4b12735785803d068df6f80/docs/p3/DIAGRAM_ADAPTER.md).
 7. [A Manifest](https://github.com/edigonzales/interlis-lsp/blob/65864b3cd74e7cd8a2ff8e066331e717cebc517e/client/package.json), [A Architektur/Features](https://github.com/edigonzales/interlis-lsp/blob/65864b3cd74e7cd8a2ff8e066331e717cebc517e/README.md).
 8. [B Manifest](https://github.com/edigonzales/interlis-language-tools/blob/f27801bfebf0fdac82a19e016f4c347ae2b6f8fb/apps/vscode-extension/package.json), [B Capability-Matrix](https://github.com/edigonzales/interlis-language-tools/blob/f27801bfebf0fdac82a19e016f4c347ae2b6f8fb/docs/capability-matrix.md).
 9. [B Completion/Auto-Close](https://github.com/edigonzales/interlis-language-tools/blob/f27801bfebf0fdac82a19e016f4c347ae2b6f8fb/docs/completion-und-snippets.md), [B Live-Grenzen](https://github.com/edigonzales/interlis-language-tools/blob/f27801bfebf0fdac82a19e016f4c347ae2b6f8fb/docs/live-diagnostik-und-dirty-navigation.md).

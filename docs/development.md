@@ -4,8 +4,8 @@ Java owns parsing, semantic snapshots, repository closure, language queries,
 completion/END plans, diagnostics, documentation and graph projections. The
 extension transports LSP stdio messages, maps native editor interactions, and
 owns the diagram renderer, layout worker, view state and export. It imports the
-wire types and schema from the Maven LSP distribution. Core tests own projection
-semantics and portable compiler/worker transport. Extension renderer tests
+wire types and schema from the Maven LSP distribution. The compiler tests cover projection
+semantics. The interlis-web tests cover the compiler and worker transport. Extension renderer tests
 exercise the packaged browser code, with native VSIX tests for the host boundary.
 
 The client accepts editor protocol1, diagram protocol1 and DiagramDocument1.0.
@@ -32,7 +32,7 @@ editor and authoring GUI suites on Linux.
 For a local integration without publishing a snapshot, publish the
 server ZIP to an isolated Maven file repository from interlis-language-server
 with `./gradlew -PlspTestRepository=/absolute/temp/maven publishLspSnapshotPublicationToLspTestRepository`.
-Add `--include-build ../interlis-java` to that command to test local compiler changes.
+Add `--include-build ../interlis-compiler` to that command to test local compiler changes.
 Resolve it using the normal staging task with a repository URL override.
 
 ```sh
